@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loopmaatje voorbeeld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: speels en warm, zoals een sportieve vriend die je aanmoedigt
+   IDEA: de echte Android-app, werkend in een telefoon op een oranje startvlak
+   PICTURE: de telefoon zelf, klikbaar, met echte schema- en bijstuurlogica
+   COLOUR and TYPE: oranje #FF6B35 dominant, paars #7B61FF steun, geel #FFD23F accent; Nunito
+   LAYOUT: telefoon centraal, korte uitleg ernaast op brede schermen, onder 600px enkel de app */
+:root{color-scheme:light dark;--page:light-dark(#FF6B35,#2a1407);--pageInk:light-dark(#fff,#ffd9c7);
+--bg:#FFF7EE;--card:#fff;--ink:#2B2350;--muted:#7A7396;--line:#EFE6DA;--orange:#FF6B35;--pink:#FF3D7F;--teal:#4ECDC4;--purple:#7B61FF;--yellow:#FFD23F;--green:#2EC27E;--red:#E5484D}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--pageInk);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{display:flex;gap:48px;align-items:center;justify-content:center;padding:32px 16px;min-height:100vh;flex-wrap:wrap}
+.side{max-width:340px}
+.side h1{font-size:44px;line-height:1.05;margin:0 0 12px;font-weight:900;text-wrap:balance}
+.side p{margin:0 0 12px;font-weight:600}
+.side ul{padding-left:20px;margin:0 0 12px;font-weight:600}
+.side small{opacity:.85}
+.phone{width:390px;height:800px;max-height:calc(100vh - 32px);background:#1d1830;border-radius:48px;padding:12px;box-shadow:0 30px 60px #0005}
+.screen{position:relative;height:100%;background:var(--bg);border-radius:38px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink)}
+.status{height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:800}
+.bar{display:flex;align-items:center;gap:6px;padding:4px 12px 8px;min-height:52px}
+.bar h2{margin:0;font-size:21px;font-weight:900;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{width:44px;height:44px;border:0;border-radius:50%;background:transparent;font-size:24px;color:var(--ink);cursor:pointer}
+.back:hover{background:var(--line)}
+.body{flex:1;overflow-y:auto;padding:4px 16px 32px;display:flex;flex-direction:column;gap:14px}
+@media(max-width:600px){.wrap{padding:0;gap:0}.side{display:none}.phone{width:100%;height:100vh;max-height:none;border-radius:0;padding:0;box-shadow:none}.screen{border-radius:0}.status{display:none}}
+</style>
+<div class="wrap">
+  <section class="side">
+    <h1>Loopmaatje, om uit te proberen</h1>
+    <p>Dit is een werkend voorbeeld van je Android-app. Het schema en het bijsturen gebruiken exact dezelfde code als de echte app.</p>
+    <ul>
+      <li>Tik op een training en voer een resultaat in</li>
+      <li>Kijk hoe de tempo's en afstanden meebewegen</li>
+      <li>Maak een nieuw doel met een eigen afstand</li>
+      <li>Kies zelf je loopdagen en de dag van je lange duurloop</li>
+      <li>Voer een loop in: er komt vanzelf een backup bij Backups 💾</li>
+      <li>Voeg een voorbereidingswedstrijd toe en voer je tijd in</li>
+      <li>Verplaats of schrap een training, of meld je ziek</li>
+    </ul>
+    <small>Op je telefoon gebruikt de echte app het Android-deelmenu voor backups. Hier worden de automatische backups in je browser bewaard.</small>
+  </section>
+  <div class="phone"><div class="screen" id="screen">
+    <div class="status"><span id="clock">9:41</span><span>●●● 5G ▮</span></div>
+    <div class="bar"><button class="back" id="back" aria-label="Terug" hidden>←</button><h2 id="title">Loopmaatje 🏃</h2></div>
+    <main class="body" id="app"></main>
+    <div id="modal"></div>
+  </div></div>
+</div>
+
+<style>
+.card{background:var(--card);border-radius:24px;padding:16px;box-shadow:0 6px 14px #2b235014}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:14px 20px;font-weight:900;font-size:16px;color:#fff;background:var(--orange);cursor:pointer;min-height:48px;transition:transform .1s}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.4}
+.btn.o{background:transparent;border:2px solid currentColor}
+.btn:focus-visible,.chip:focus-visible,.row:focus-visible,.eff:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+.muted{color:var(--muted);font-size:14px;margin:0}
+.lbl{display:block;font-weight:800;font-size:14px;margin:14px 0 8px}
+.in{width:100%;border:2px solid var(--line);border-radius:16px;padding:12px 14px;font-size:16px;color:var(--ink);background:#fff}
+textarea.in{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;color:var(--ink);cursor:pointer;min-height:40px}
+.chip.on{color:#fff;border-color:var(--c);background:var(--c)}
+.row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;color:var(--ink)}
+.row:hover{background:#0000000a}.row.today{background:#FFD23F44}.row.miss{opacity:.55}
+.ico{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;flex:none}
+.rd{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase}
+.rt{font-size:16px;font-weight:900}.rs{font-size:13px;color:var(--muted)}
+.hero{background:var(--purple);color:#fff}
+.hero b{display:block;font-size:30px;font-weight:900;line-height:1.1;margin:4px 0}
+.hero span{color:#ffffffd0;font-weight:800}
+.track{height:12px;border-radius:999px;background:#ffffff40;overflow:hidden;margin-top:14px}
+.fill{height:100%;background:var(--yellow);border-radius:999px;transition:width .6s}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{text-align:center;padding:12px 6px}.stat b{display:block;font-size:16px;font-weight:900;white-space:nowrap}
+.msg{display:flex;gap:12px;align-items:center;background:#FFF1C2;font-weight:800}
+.h3{font-size:20px;font-weight:900;margin:0 0 4px}
+.big{color:#fff}.big .e{font-size:44px}.big h3{font-size:26px;margin:6px 0 2px;font-weight:900}.big p{margin:0;color:#ffffffe0;font-weight:800}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tg b{display:block;font-size:22px;font-weight:900}
+.effs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
+.eff{border:0;background:transparent;border-radius:10px;padding:6px 0;cursor:pointer;font-size:16px;display:flex;flex-direction:column;align-items:center;color:var(--muted);font-weight:800}
+.eff small{font-size:11px}.eff.on{background:var(--purple);color:#fff;font-size:21px}
+.gap{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--red);font-weight:800;margin:6px 0 0;font-size:14px}
+.sample{font-size:12px;color:var(--muted);text-align:center;margin:0}
+.link{background:none;border:0;color:var(--purple);font-weight:800;cursor:pointer;text-decoration:underline;padding:4px}
+.wk{display:flex;justify-content:space-between;align-items:baseline}.wk b{font-size:18px;font-weight:900}.wk span{color:var(--purple);font-weight:800}
+.now{outline:3px solid var(--yellow)}
+.empty{text-align:center;padding:36px 8px 20px}.empty .e{font-size:60px}.empty h3{font-size:28px;margin:8px 0;font-weight:900}
+.ov{position:absolute;inset:0;background:#2b235066;display:flex;align-items:flex-end;padding:12px;z-index:5}
+.dlg{background:#fff;border-radius:24px;padding:20px;width:100%;animation:up .2s ease-out}
+.dlg h3{margin:0 0 6px;font-size:20px;font-weight:900}.dlg p{margin:0 0 14px;color:var(--muted);white-space:pre-line}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.toast{position:absolute;left:16px;right:16px;bottom:20px;background:var(--ink);color:#fff;border-radius:16px;padding:12px 16px;font-weight:800;z-index:6;animation:up .2s}
+</style>
+
+<script>var LM=(()=>{var L=Object.defineProperty;var Ae=Object.getOwnPropertyDescriptor;var $e=Object.getOwnPropertyNames;var Fe=Object.prototype.hasOwnProperty;var Re=(e,t)=>{for(var r in t)L(e,r,{get:t[r],enumerable:!0})},Ne=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let o of $e(t))!Fe.call(e,o)&&o!==r&&L(e,o,{get:()=>t[o],enumerable:!(n=Ae(t,o))||n.enumerable});return e};var Be=e=>Ne(L({},"__esModule",{value:!0}),e);var Et={};Re(Et,{AUTO_KEEP:()=>Ut,AUTO_PREFIX:()=>ve,BACKUP_APP:()=>ee,BACKUP_VERSION:()=>_t,COMEBACK_DAYS:()=>ke,COMEBACK_KM:()=>xe,COMEBACK_PACE:()=>je,EMPTY_ADJUSTMENT:()=>ot,MAX_WEEKS:()=>Y,MIN_WEEKS:()=>J,PHASE_LABELS:()=>qe,SKIP_LABELS:()=>Ze,TYPE_STYLE:()=>Qe,addDays:()=>g,applyPatch:()=>Mt,autoBackupMoment:()=>xt,autoBackupName:()=>yt,backupFileName:()=>dt,canMove:()=>fe,canSkip:()=>be,comebackWindow:()=>X,computeAdjustment:()=>st,conflictOn:()=>nt,createBackup:()=>lt,daysBetween:()=>v,defaultLongDay:()=>me,effectiveStatus:()=>ut,effectiveTargets:()=>ct,fiveKEquivalent:()=>w,formatDuration:()=>ft,formatKm:()=>ht,formatLong:()=>Ue,formatPace:()=>gt,formatShort:()=>Ce,fromUtc:()=>z,generatePlan:()=>Xe,inComeback:()=>it,isAutoBackupName:()=>Me,isMissed:()=>Z,isOpen:()=>H,mondayOf:()=>f,moveSuggestions:()=>et,namesToPrune:()=>jt,pacesFor:()=>ie,parseBackup:()=>pt,parseDuration:()=>bt,parseDutchDate:()=>Le,parseKm:()=>kt,phasesFor:()=>ce,planTuneUp:()=>Pt,predictedTime:()=>Ve,qualityDays:()=>pe,restore:()=>St,riegel:()=>F,runDays:()=>de,scoreWorkout:()=>De,skipRangeIds:()=>rt,snapshot:()=>Ee,sortNewestFirst:()=>Ke,toDutchDate:()=>ze,toUtc:()=>j,todayString:()=>Oe,tuneUpPace:()=>Se,validateMove:()=>tt,validateRunDays:()=>ge,validateTuneUp:()=>vt,weekdayIndex:()=>B,weeklyVolumes:()=>le,weeksUntil:()=>ue});function j(e){let[t,r,n]=e.split("-").map(Number);return Date.UTC(t,r-1,n)}function z(e){let t=new Date(e),r=t.getUTCFullYear(),n=String(t.getUTCMonth()+1).padStart(2,"0"),o=String(t.getUTCDate()).padStart(2,"0");return`${r}-${n}-${o}`}function Oe(e=new Date){let t=e.getFullYear(),r=String(e.getMonth()+1).padStart(2,"0"),n=String(e.getDate()).padStart(2,"0");return`${t}-${r}-${n}`}function g(e,t){return z(j(e)+t*864e5)}function v(e,t){return Math.round((j(t)-j(e))/864e5)}function B(e){return(new Date(j(e)).getUTCDay()+6)%7}function f(e){return g(e,-B(e))}var _e=["ma","di","wo","do","vr","za","zo"],Ie=["maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag","zondag"],ae=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];function Ce(e){let[,t,r]=e.split("-").map(Number);return`${_e[B(e)]} ${r} ${ae[t-1]}`}function Ue(e){let[t,r,n]=e.split("-").map(Number);return`${Ie[B(e)]} ${n} ${ae[r-1]} ${t}`}function Le(e){let t=e.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);if(!t)return null;let r=Number(t[1]),n=Number(t[2]),o=Number(t[3]);if(n<1||n>12||r<1||r>31)return null;let i=`${o}-${String(n).padStart(2,"0")}-${String(r).padStart(2,"0")}`;return z(j(i))!==i?null:i}function ze(e){let[t,r,n]=e.split("-");return`${n}-${r}-${t}`}var Ge={beginner:2100,gemiddeld:1680,gevorderd:1320};function F(e,t,r){return e*Math.pow(r/t,1.06)}function w(e){return e.refDistanceKm&&e.refTimeSec?F(e.refTimeSec,e.refDistanceKm,5):Ge[e.level]}function ie(e,t){let r=e/5;return{rustig:r*1.25,lang:r*1.28,tempo:r*1.08,interval:r*.98,wedstrijd:F(e,5,t)/t}}function Ve(e){return F(w(e),5,e.distanceKm)}var J=3,Y=30;function ue(e,t){return Math.floor(v(f(e),f(t))/7)+1}function K(e){return Math.max(0,Math.round(e*2)/2)}function Je(e,t){let r=e<=10?1:e<=21.1?2:3;return Math.max(1,Math.min(r,Math.floor(t/3)))}function ce(e,t){let r=Je(t,e),n=e-r,o=Math.max(n>=3?1:0,Math.round(n*.2)),i=Math.max(n>=2?1:0,Math.round(n*.4)),u=Math.max(0,n-o-i);return[...Array(u).fill("basis"),...Array(i).fill("opbouw"),...Array(o).fill("piek"),...Array(r).fill("afbouw")]}function Ye(e,t){let r=e*1.6+15,n=t*16;return Math.min(r,n,95)}function we(e){return e<=5?10:e<=10?14:e<=21.1?Math.min(22,e+1):32}function le(e,t){let r=e.daysPerWeek,n=Math.max(e.weeklyKm,r*3,8),o=Math.max(n,Ye(e.distanceKm,r)),i=[],u=n,c=n;return t.forEach((m,l)=>{if(m==="afbouw"){let s=l-t.indexOf("afbouw"),a=t.length-t.indexOf("afbouw"),h=l===t.length-1?.5:a-s===2?.7:.8;i.push(c*h);return}if((l+1)%4===0&&l>0){i.push(c*.8);return}l>0&&(u=Math.min(o,c*1.1)),c=u,i.push(u)}),i}function de(e){switch(e){case 3:return[1,3,6];case 4:return[1,3,4,6];case 5:return[0,1,3,4,6];default:return[0,1,2,3,4,6]}}function me(e){return e.includes(6)?6:e.includes(5)?5:Math.max(...e)}function se(e,t){let r=Math.abs(e-t);return Math.min(r,7-r)}function pe(e,t){var u,c,m;let r=e.filter(l=>l!==t).sort((l,p)=>l-p),n=(l,p)=>r.find(s=>!l.includes(s)&&l.every(a=>se(a,s)>1)&&(!p||se(s,t)>1)),o=(c=(u=n([],!0))!=null?u:n([],!1))!=null?c:r[0],i=o!=null?[o]:[];if(r.length>=3){let l=(m=n(i,!0))!=null?m:n(i,!1);l!=null&&i.push(l)}return i}function He(e,t,r,n){let o=t.map(l=>l===r?"lang":"rustig"),[i,u]=pe(t,r),c=i!=null?t.indexOf(i):-1,m=u!=null?t.indexOf(u):-1;return c<0||(e==="basis"?n%2===0&&(o[c]="tempo"):e==="opbouw"?(o[c]="tempo",m>=0&&(o[m]="interval")):e==="piek"?(o[c]="interval",m>=0?o[m]="tempo":n%2===0&&(o[c]="tempo")):o[c]="tempo"),o}function ge(e,t){return e.length<3?"Kies minstens 3 loopdagen.":e.length>6?"Kies hoogstens 6 loopdagen: \xE9\xE9n rustdag per week is echt nodig.":e.includes(t)?null:"De lange duurloop moet op een van je loopdagen vallen."}var G={rustig:"Rustige duurloop",tempo:"Tempoloop",interval:"Intervaltraining",lang:"Lange duurloop",wedstrijd:"Wedstrijddag!",voorbereiding:"Voorbereidingswedstrijd",extra:"Losse loop"};function V(e,t,r){switch(e){case"rustig":return"Ontspannen lopen op een tempo waarbij je nog makkelijk kunt praten.";case"lang":return"Rustig en gelijkmatig. Neem water mee als het langer dan een uur duurt.";case"tempo":{let n=Math.max(1,K(t-3));return`1,5 km inlopen, ${String(n).replace(".",",")} km op tempo (stevig maar vol te houden), 1,5 km uitlopen.`}case"interval":{let n=r<=10?400:800;return`1,5 km inlopen, ${Math.max(4,Math.min(12,Math.round((t-3)*1e3/(n*1.5))))} \xD7 ${n} m snel met telkens 200 m wandelen of dribbelen, 1,5 km uitlopen.`}case"wedstrijd":return"Geniet ervan! Start rustig en hou je wedstrijdtempo vast. Jij kunt dit!";default:return""}}function Xe(e){var s;let t=ue(e.startDate,e.raceDate);if(j(e.raceDate)<=j(e.startDate))throw new Error("De wedstrijddatum moet na vandaag liggen.");if(t<J)throw new Error(`Plan minstens ${J} weken vooruit.`);if(t>Y)throw new Error(`Een schema kan maximaal ${Y} weken lang zijn.`);let r=[...(s=e.runDays)!=null&&s.length?e.runDays:de(e.daysPerWeek)].sort((a,d)=>a-d),n=e.longRunDay!=null&&r.includes(e.longRunDay)?e.longRunDay:me(r),o=ge(r,n);if(o)throw new Error(o);let i=w(e),u=ie(i,e.distanceKm),c=ce(t,e.distanceKm),m=le({...e,daysPerWeek:r.length},c),l=f(e.startDate),p=[];return c.forEach((a,d)=>{let h=d+1,k=g(l,d*7),E=h===t,D=m[d];if(E){let b=v(k,e.raceDate),y=r.filter(M=>M<b-1).slice(0,2),$=K(Math.max(3,Math.min(6,D*.2)));y.forEach((M,Te)=>{let re=g(k,M);if(re<e.startDate)return;let N=Te===0&&y.length>1?"tempo":"rustig",oe=N==="tempo"?Math.max(4,$):$;p.push({date:re,week:h,phase:a,type:N,title:N==="tempo"?"Korte opfrisser":G.rustig,description:N==="tempo"?"Rustig lopen met 4 \xD7 1 minuut op wedstrijdtempo. Fris blijven is nu het doel.":V("rustig",oe,e.distanceKm),baseDistanceKm:oe,basePace:u.rustig})}),p.push({date:e.raceDate,week:h,phase:a,type:"wedstrijd",title:G.wedstrijd,description:V("wedstrijd",e.distanceKm,e.distanceKm),baseDistanceKm:e.distanceKm,basePace:u.wedstrijd});return}let W=He(a,r,n,h),T=K(Math.min(we(e.distanceKm),Math.max(5,D*.33))),A={},te=T;W.forEach((b,y)=>{b==="tempo"&&(A[y]=K(Math.max(5,D*.2))),b==="interval"&&(A[y]=K(Math.max(5,D*.18))),A[y]&&(te+=A[y])});let ne=W.filter(b=>b==="rustig").length,We=ne>0?K(Math.max(3,Math.min(T*.85,(D-te)/ne))):0;W.forEach((b,y)=>{let $=g(k,r[y]);if($<e.startDate)return;let M=b==="lang"?T:b==="rustig"?We:A[y];p.push({date:$,week:h,phase:a,type:b,title:G[b],description:V(b,M,e.distanceKm),baseDistanceKm:M,basePace:u[b]})})}),{workouts:p,totalWeeks:t,paces:u,predictedSec:F(i,5,e.distanceKm)}}var qe={basis:{label:"Basis",emoji:"\u{1F331}"},opbouw:{label:"Opbouw",emoji:"\u{1F9F1}"},piek:{label:"Piek",emoji:"\u26F0\uFE0F"},afbouw:{label:"Afbouw",emoji:"\u{1F3C1}"}},Qe={rustig:{emoji:"\u{1F422}",color:"#4ECDC4"},lang:{emoji:"\u{1F992}",color:"#7B61FF"},tempo:{emoji:"\u{1F525}",color:"#FF6B35"},interval:{emoji:"\u26A1",color:"#FF3D7F"},wedstrijd:{emoji:"\u{1F3C6}",color:"#FFB800"},voorbereiding:{emoji:"\u{1F3C5}",color:"#2EC27E"},extra:{emoji:"\u2728",color:"#3BA4FF"}};var Ze={ziek:{label:"Ziek",emoji:"\u{1F912}"},blessure:{label:"Blessure",emoji:"\u{1FA79}"},andere:{label:"Andere reden",emoji:"\u{1F6AB}"}};function H(e){return(e.status==="gepland"||e.status==="gemist")&&e.type!=="extra"}function fe(e){return H(e)&&e.type!=="wedstrijd"&&e.type!=="voorbereiding"}function be(e){return H(e)&&e.type!=="wedstrijd"}function et(e,t,r){let n=f(e.date),o=[];for(let i=0;i<14;i++){let u=g(n,i);u===e.date||u<t||r&&u>=r||o.push(u)}return o}function tt(e,t,r,n){return fe(e)?t<r?"Kies een datum vanaf vandaag.":n&&t>=n?"Kies een datum v\xF3\xF3r je doelwedstrijd.":t===e.date?"Dat is dezelfde dag.":null:"Deze training kan niet verplaatst worden."}function nt(e,t,r){var n;return(n=e.find(o=>o.id!==t.id&&o.date===r&&o.type!=="extra"&&o.status!=="vervallen"&&o.status!=="geschrapt"))!=null?n:null}function rt(e,t,r){return e.filter(n=>be(n)&&n.date>=t&&n.date<=r).map(n=>n.id)}var ke=7;function X(e){let t=e.filter(o=>o.status==="geschrapt"&&(o.skipReason==="ziek"||o.skipReason==="blessure")).map(o=>o.date).sort();if(t.length<2)return null;let r=t[t.length-1];return t.filter(o=>o>=g(r,-10)).length<2?null:{from:r,until:g(r,ke)}}var xe=.7,je=1.05,ot={paceFactor:1,volumeFactor:1,messages:[],comeback:null},he={rustig:4,lang:5,tempo:7,interval:8,wedstrijd:9,voorbereiding:9,extra:5},O=3,q=.9,Q=1.15,_=.7,I=1;function De(e){var u,c,m;if(e.status!=="gedaan"||e.type==="extra"||e.type==="wedstrijd"||e.type==="voorbereiding")return 0;let t=(u=e.loggedPlannedKm)!=null?u:e.baseDistanceKm,r=(c=e.loggedTargetPace)!=null?c:e.basePace,n=(m=e.effort)!=null?m:he[e.type],o=he[e.type],i=0;if(e.actualDistanceKm!=null&&t>0&&e.actualDistanceKm/t<.8&&(i-=1),r&&e.actualTimeSec&&e.actualDistanceKm){let l=e.actualTimeSec/e.actualDistanceKm/r;l<=.97&&n<=o?i+=1:l>=1.06&&(i-=1)}return n>=o+2?i-=1:n<=o-2&&i===0&&(i+=.5),Math.max(-1,Math.min(1,i))}var P=(e,t,r)=>Math.min(r,Math.max(t,e)),at=(e,t)=>e.date<t.date?-1:e.date>t.date?1:e.id-t.id;function st(e,t){let r=1,n=1,o=[],i=s=>s.type==="wedstrijd"||s.type==="voorbereiding",u=e.filter(s=>s.status==="gedaan"&&s.type!=="extra"&&!i(s)).sort(at),c=[];for(let s=O;s<=u.length;s+=O){let a=u.slice(s-O,s),d=a[a.length-1];c.push({date:d.date,order:d.id,block:a})}e.filter(s=>s.type==="voorbereiding"&&s.status==="gedaan"&&s.actualTimeSec&&s.actualDistanceKm&&s.basePace).forEach(s=>c.push({date:s.date,order:s.id,race:s})),c.sort((s,a)=>s.date<a.date?-1:s.date>a.date?1:s.order-a.order);for(let s of c){if(s.race){let k=s.race,E=k.actualTimeSec/k.actualDistanceKm/k.basePace,D=r;r=P(E,q,Q);let W=r<D-.005,T=r>D+.005;o.push({date:s.date,emoji:"\u{1F3C5}",text:W?"Sterke voorbereidingswedstrijd! Je tempo\u2019s zijn aangepast aan je nieuwe vorm.":T?"Voorbereidingswedstrijd verwerkt: je tempo\u2019s zijn wat rustiger gezet. Elke wedstrijd is leerrijk!":"Voorbereidingswedstrijd verwerkt: je zit precies op schema. Top!"});continue}let d=s.block.reduce((k,E)=>k+De(E),0)/O,h=s.date;if(d>=.5){let k=r;r=P(r*.98,q,Q),n=P(n*1.05,_,I),r!==k&&o.push({date:h,emoji:"\u{1F680}",text:"Je loopt sterk! Je tempo\u2019s zijn iets sneller gezet."})}else d<=-.5?(r=P(r*1.03,q,Q),n=P(n*.92,_,I),o.push({date:h,emoji:"\u{1FAF6}",text:"Het was even pittig. Tempo\u2019s en afstanden zijn wat lichter gemaakt."})):n<1&&(n=P(n*1.04,_,I))}let m=new Map;e.filter(s=>Z(s,t)).forEach(s=>{var d;let a=f(s.date);m.set(a,((d=m.get(a))!=null?d:0)+1)});let l=g(f(t),-14);[...m.entries()].sort(([s],[a])=>s<a?-1:1).forEach(([s,a])=>{a>=2&&s>=l&&(n=P(n*.9,_,I),o.push({date:g(s,6),emoji:"\u{1F504}",text:`${a} trainingen gemist. Geen stress: de komende weken zijn iets rustiger.`}))});let p=X(e);return p&&p.until>=t&&o.push({date:p.from,emoji:"\u{1F912}",text:"Beterschap! De week na je ziekte of blessure is lichter gemaakt, zodat je rustig kunt herstarten."}),{comeback:p,paceFactor:ye(r),volumeFactor:ye(n),messages:o.sort((s,a)=>s.date<a.date?1:-1)}}function ye(e){return Math.round(e*1e3)/1e3}function Z(e,t){return e.status==="gemist"||e.status==="gepland"&&e.date<t}function it(e,t){return!!t.comeback&&e.status==="gepland"&&e.date>t.comeback.from&&e.date<=t.comeback.until}function ut(e,t){return Z(e,t)?"gemist":e.status}function ct(e,t,r){var c,m;if(e.status==="gedaan")return{km:(c=e.loggedPlannedKm)!=null?c:e.baseDistanceKm,pace:(m=e.loggedTargetPace)!=null?m:e.basePace};if(!(e.date>=r)||e.type==="extra")return{km:e.baseDistanceKm,pace:e.basePace};if(e.type==="wedstrijd"||e.type==="voorbereiding")return{km:e.baseDistanceKm,pace:e.basePace!=null?e.basePace*t.paceFactor:null};let o=t.comeback&&e.date>t.comeback.from&&e.date<=t.comeback.until,i=Math.max(2,Math.round(e.baseDistanceKm*t.volumeFactor*(o?xe:1)*2)/2),u=e.basePace!=null?e.basePace*t.paceFactor*(o?je:1):null;return{km:i,pace:u}}var ee="loopmaatje",_t=1;function lt(e,t,r=new Date){return{app:ee,version:1,exportedAt:r.toISOString(),goals:e,workouts:t}}function dt(e=new Date){return`loopmaatje-backup-${e.toISOString().slice(0,10)}.json`}var C=e=>typeof e=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e),x=e=>typeof e=="number"&&isFinite(e),S=e=>e===null||x(e),mt=e=>e===null||typeof e=="string";function pt(e){let t;try{t=JSON.parse(e)}catch{throw new Error("Dit bestand is geen geldige backup (geen leesbare JSON).")}if(!t||t.app!==ee)throw new Error("Dit bestand is geen backup van Loopmaatje.");if(!x(t.version)||t.version>1)throw new Error("Deze backup komt van een nieuwere versie van de app. Werk de app eerst bij.");if(!Array.isArray(t.goals)||!Array.isArray(t.workouts))throw new Error("De backup is onvolledig.");t.goals.forEach((n,o)=>{if(!(x(n.id)&&typeof n.name=="string"&&x(n.distanceKm)&&C(n.raceDate)&&C(n.startDate)&&x(n.daysPerWeek)&&["beginner","gemiddeld","gevorderd"].includes(n.level)&&S(n.refDistanceKm)&&S(n.refTimeSec)&&x(n.weeklyKm)&&(n.runDays===void 0||Array.isArray(n.runDays)&&n.runDays.every(u=>Number.isInteger(u)&&u>=0&&u<=6))&&(n.longRunDay===void 0||Number.isInteger(n.longRunDay)&&n.longRunDay>=0&&n.longRunDay<=6)&&typeof n.active=="boolean"))throw new Error(`Doel ${o+1} in de backup is beschadigd.`)});let r=new Set(t.goals.map(n=>n.id));return t.workouts.forEach((n,o)=>{if(!(x(n.id)&&(n.goalId===null||r.has(n.goalId))&&C(n.date)&&x(n.week)&&["rustig","tempo","interval","lang","wedstrijd","voorbereiding","extra"].includes(n.type)&&["gepland","gedaan","gemist","vervallen","geschrapt"].includes(n.status)&&(n.skipReason==null||["ziek","blessure","andere"].includes(n.skipReason))&&(n.movedFrom==null||C(n.movedFrom))&&(n.adjustedBy==null||x(n.adjustedBy))&&(n.original==null||typeof n.original=="string")&&typeof n.title=="string"&&x(n.baseDistanceKm)&&S(n.basePace)&&S(n.actualDistanceKm)&&S(n.actualTimeSec)&&S(n.effort)&&mt(n.note)))throw new Error(`Training ${o+1} in de backup is beschadigd.`)}),t}function gt(e){if(e==null||!isFinite(e)||e<=0)return"\u2013";let t=Math.round(e),r=Math.floor(t/60),n=t%60;return`${r}:${String(n).padStart(2,"0")}`}function ft(e){if(e==null||!isFinite(e)||e<=0)return"\u2013";let t=Math.round(e),r=Math.floor(t/3600),n=Math.floor(t%3600/60),o=t%60;return r>0?`${r}:${String(n).padStart(2,"0")}:${String(o).padStart(2,"0")}`:`${n}:${String(o).padStart(2,"0")}`}function bt(e){let t=e.trim();if(!t)return null;let r=t.split(":");if(r.length>3||r.some(i=>!/^\d+$/.test(i)))return null;let n=r.map(Number),o;if(n.length===1)o=n[0]*60;else if(n.length===2){if(n[1]>=60)return null;o=n[0]*60+n[1]}else{if(n[1]>=60||n[2]>=60)return null;o=n[0]*3600+n[1]*60+n[2]}return o>0?o:null}function kt(e){let t=e.trim().replace(",",".");if(!/^\d+(\.\d+)?$/.test(t))return null;let r=Number(t);return r>0&&r<1e3?r:null}function ht(e){if(e==null||!isFinite(e))return"\u2013";let t=Math.round(e*10)/10;return`${String(t).replace(".",",")} km`}var ve="loopmaatje-auto-",Ut=10,R=e=>String(e).padStart(2,"0");function yt(e=new Date){let t=`${e.getFullYear()}-${R(e.getMonth()+1)}-${R(e.getDate())}`,r=`${R(e.getHours())}-${R(e.getMinutes())}-${R(e.getSeconds())}`;return`${ve}${t}_${r}.json`}var Pe=/^loopmaatje-auto-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.json$/;function Me(e){return Pe.test(e)}function xt(e){let t=e.match(Pe);return t?{date:`${t[1]}-${t[2]}-${t[3]}`,time:`${t[4]}:${t[5]}`}:null}function Ke(e){return e.filter(Me).sort().reverse()}function jt(e,t=10){return Ke(e).slice(t)}var Dt=["tempo","interval"];function Se(e,t,r){return e*t*Math.pow(r/t,1.06)/r}function vt(e,t,r){let n=e.find(o=>o.type==="wedstrijd");return n?!t.distanceKm||t.distanceKm<=0?"Vul een geldige afstand in.":t.date<r?"De datum ligt in het verleden.":v(t.date,n.date)<7?"Plan een voorbereidingswedstrijd minstens een week v\xF3\xF3r je doelwedstrijd.":t.distanceKm>n.baseDistanceKm?"Een voorbereidingswedstrijd is best niet langer dan je doelwedstrijd.":e.some(o=>o.type==="voorbereiding"&&o.status!=="vervallen"&&Math.abs(v(o.date,t.date))<7)?"Er staat al een voorbereidingswedstrijd binnen een week van die datum.":null:"Je plan heeft geen doelwedstrijd."}var U=e=>Math.max(2,Math.round(e*2)/2);function Pt(e,t){var p,s;let r=e.find(a=>a.type==="wedstrijd"),n=e.filter(a=>a.status==="gepland"&&a.type!=="wedstrijd"&&a.type!=="voorbereiding"),o=e.filter(a=>f(a.date)===f(t.date)&&a.phase),i=[],u=new Set;n.filter(a=>a.date===t.date).forEach(a=>{i.push({id:a.id,hide:!0,reason:"vervalt (wedstrijddag)"}),u.add(a.id)}),n.filter(a=>a.date===g(t.date,-1)&&!u.has(a.id)).forEach(a=>{let d=Math.min(a.baseDistanceKm,4);i.push({id:a.id,type:"rustig",title:"Losse benen",description:"Kort en heel rustig, met eventueel 3 korte versnellingen. Morgen is het wedstrijd!",baseDistanceKm:U(d),reason:`wordt een kort loopje van ${String(U(d)).replace(".",",")} km`}),u.add(a.id)}),n.filter(a=>a.date>t.date&&a.date<=g(t.date,2)&&!u.has(a.id)).filter(a=>Dt.includes(a.type)||a.type==="lang").forEach(a=>{let d=U(a.baseDistanceKm*.6);i.push({id:a.id,type:"rustig",title:"Herstelloop",description:"Heel rustig herstellen na je wedstrijd. Luister naar je benen.",baseDistanceKm:d,reason:`wordt een herstelloop van ${String(d).replace(".",",")} km`}),u.add(a.id)}),t.distanceKm>=10&&n.filter(a=>a.type==="lang"&&f(a.date)===f(t.date)&&!u.has(a.id)).forEach(a=>{let d=U(a.baseDistanceKm*.5);i.push({id:a.id,type:"rustig",title:"Rustige duurloop",description:"Je wedstrijd telt deze week als lange duurloop. Vandaag dus rustig en korter.",baseDistanceKm:d,reason:`wordt korter (${String(d).replace(".",",")} km): de wedstrijd telt als lange duurloop`}),u.add(a.id)});let c=o[0],m=(p=c==null?void 0:c.week)!=null?p:0,l=r&&r.basePace?Se(r.basePace,r.baseDistanceKm,t.distanceKm):null;return{workout:{date:t.date,week:m,phase:(s=c==null?void 0:c.phase)!=null?s:null,type:"voorbereiding",title:t.name.trim()||"Voorbereidingswedstrijd",description:"Een generale repetitie! Loop stevig maar gecontroleerd en test je wedstrijdroutine: ontbijt, schoenen, opwarming. Je tijd stuurt je tempo\u2019s bij.",baseDistanceKm:t.distanceKm,basePace:l},patches:i}}function Ee(e){return JSON.stringify({status:e.status,type:e.type,title:e.title,description:e.description,baseDistanceKm:e.baseDistanceKm,basePace:e.basePace})}function Mt(e,t,r){var n,o,i,u,c;return{...e,status:t.hide?"vervallen":e.status,type:(n=t.type)!=null?n:e.type,title:(o=t.title)!=null?o:e.title,description:(i=t.description)!=null?i:e.description,baseDistanceKm:(u=t.baseDistanceKm)!=null?u:e.baseDistanceKm,basePace:t.type&&t.type==="rustig"?Kt(e):e.basePace,adjustedBy:r,original:(c=e.original)!=null?c:Ee(e)}}function Kt(e){return e.basePace==null?null:e.type==="tempo"?e.basePace*(1.25/1.08):e.type==="interval"?e.basePace*(1.25/.98):e.type==="lang"?e.basePace*(1.25/1.28):e.basePace}function St(e){if(!e.original)return e;if(e.status==="gedaan")return{...e,adjustedBy:null,original:null};let t=JSON.parse(e.original);return{...e,...t,adjustedBy:null,original:null}}return Be(Et);})();
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EFF=['😴','😌','🙂','😊','😃','😅','😤','🥵','😵','💀'];
+const today=LM.todayString();
+let db=load()||seed();
+let stack=[{s:'home'}];
+let form={};
+
+function load(){try{const t=localStorage.getItem('loopmaatje-demo');return t?JSON.parse(t):null}catch(e){return null}}
+function save(){try{localStorage.setItem('loopmaatje-demo',JSON.stringify(db))}catch(e){}}
+let autos=(()=>{try{return JSON.parse(localStorage.getItem('loopmaatje-demo-auto')||'[]')}catch(e){return[]}})();
+function auto(){
+  if(!db.goals.length&&!db.workouts.length)return;
+  let name=LM.autoBackupName();while(autos.some(a=>a.name===name))name=name.replace('.json','b.json');
+  autos.push({name,text:JSON.stringify(LM.createBackup(db.goals,db.workouts))});
+  const drop=new Set(LM.namesToPrune(autos.map(a=>a.name)));autos=autos.filter(a=>!drop.has(a.name));
+  try{localStorage.setItem('loopmaatje-demo-auto',JSON.stringify(autos))}catch(e){}
+}
+
+function blankW(id,goalId,p){return{id,goalId,date:p.date,week:p.week,phase:p.phase,type:p.type,title:p.title,description:p.description,baseDistanceKm:p.baseDistanceKm,basePace:p.basePace,status:'gepland',actualDistanceKm:null,actualTimeSec:null,effort:null,note:null,loggedTargetPace:null,loggedPlannedKm:null,loggedAt:null}}
+
+function createGoal(d,input,plan){
+  d.goals.forEach(g=>g.active=false);
+  const id=d.next++;
+  d.goals.push({...input,id,active:true,createdAt:new Date().toISOString()});
+  plan.forEach(p=>d.workouts.push(blankW(d.next++,id,p)));
+  return id;
+}
+
+// Voorbeeldgegevens: een 10 km-doel dat 3 weken geleden startte, met wat ingevoerde trainingen.
+function seed(){
+  const d={goals:[],workouts:[],next:1};
+  const start=LM.addDays(today,-21);
+  let race=LM.addDays(LM.mondayOf(today),11*7+6);
+  const input={name:'Stadsloop 10 km',distanceKm:10,raceDate:race,startDate:start,daysPerWeek:4,level:'gemiddeld',refDistanceKm:5,refTimeSec:1650,weeklyKm:15};
+  const gid=createGoal(d,input,LM.generatePlan(input).workouts);
+  const past=d.workouts.filter(w=>w.goalId===gid&&w.date<today);
+  const notes=['Lekker weertje','Zware benen','Top gevoel!','Met een vriendin gelopen','Wind tegen'];
+  past.forEach((w,i)=>{
+    if(i===4){w.status='gemist';return}
+    const fast=w.basePace*(i%3===1?.99:.955);
+    w.status='gedaan';w.actualDistanceKm=w.baseDistanceKm;w.actualTimeSec=Math.round(fast*w.baseDistanceKm);
+    w.effort=w.type==='rustig'||w.type==='lang'?3:6;w.note=i%2?notes[i%notes.length]:null;
+    w.loggedTargetPace=w.basePace;w.loggedPlannedKm=w.baseDistanceKm;w.loggedAt=w.date+'T19:00:00Z';
+  });
+  d.sample=true;return d;
+}
+
+const goal=()=>db.goals.filter(g=>g.active).slice(-1)[0]||null;
+const wsOf=g=>db.workouts.filter(w=>w.goalId===g.id&&w.status!=='vervallen').sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
+const adjOf=g=>g?LM.computeAdjustment(wsOf(g),today):LM.EMPTY_ADJUSTMENT;
+const findW=id=>db.workouts.find(w=>w.id===id);
+
+function go(s,p){stack.push({s,...p});form={};render()}
+function back(){if(stack.length>1){stack.pop();form={};render()}}
+function home(){stack=[{s:'home'}];form={};render()}
+$('#back').onclick=back;
+
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;$('#screen').appendChild(el);setTimeout(()=>el.remove(),2600)}
+function confirmDlg(title,text,ok,okLabel='Ja'){
+  $('#modal').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="two"><button class="btn o" style="color:var(--muted)" id="dNo">Annuleer</button><button class="btn" id="dOk">${esc(okLabel)}</button></div></div></div>`;
+  $('#dNo').onclick=()=>$('#modal').innerHTML='';
+  $('#dOk').onclick=()=>{$('#modal').innerHTML='';ok()};
+}
+
+function choiceDlg(title,text,opts){
+  $('#modal').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="gap">${opts.map((o,i)=>`<button class="btn ${o.outline?'o':''}" style="${o.outline?'color:var(--muted)':'background:'+(o.color||'var(--orange)')}" data-opt="${i}">${esc(o.label)}</button>`).join('')}</div></div></div>`;
+  $('#modal').querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{$('#modal').innerHTML='';const f=opts[+b.dataset.opt].fn;if(f)f()});
+}
+function row(w,adj){
+  const st=LM.TYPE_STYLE[w.type],s=LM.effectiveStatus(w,today),t=LM.effectiveTargets(w,adj,today);
+  const sk=s==='geschrapt',badge=s==='gedaan'?'✅':sk?LM.SKIP_LABELS[w.skipReason||'andere'].emoji:s==='gemist'?'💤':w.date===today?'👉':'';
+  const info=[w.movedFrom?`📅 verplaatst van ${LM.formatShort(w.movedFrom)}`:'',LM.inComeback(w,adj)?'🌱 herstartweek':''].filter(Boolean).join(' · ');
+  const sub=sk?`Geschrapt · ${LM.SKIP_LABELS[w.skipReason||'andere'].label.toLowerCase()}`:s==='gedaan'&&w.actualDistanceKm!=null?`Gelopen: ${LM.formatKm(w.actualDistanceKm)}${w.actualTimeSec?` · ${LM.formatPace(w.actualTimeSec/w.actualDistanceKm)}/km`:''}`:`${LM.formatKm(t.km)}${t.pace?` · ${LM.formatPace(t.pace)}/km`:''}`;
+  return `<button class="row ${w.date===today?'today':''} ${s==='gemist'||sk?'miss':''}" data-w="${w.id}"><span class="ico" style="background:${st.color}22">${st.emoji}</span><span style="flex:1"><span class="rd">${esc(LM.formatShort(w.date))}</span><br><span class="rt" ${sk?'style="text-decoration:line-through"':''}>${esc(w.title)}</span><br><span class="rs">${esc(sub)}</span>${info?`<br><span class="rs" style="color:var(--purple);font-weight:800;font-size:12px">${esc(info)}</span>`:''}</span><span style="font-size:20px">${badge}</span></button>`;
+}
+
+const V={};
+V.home=()=>{
+  const g=goal();
+  if(!g) return {t:'Loopmaatje 🏃',h:`<div class="empty"><div class="e">🏃‍♀️💨</div><h3>Klaar om te knallen?</h3><p class="muted">Kies een doel en Loopmaatje maakt een schema op maat dat meegroeit met jouw trainingen.</p></div><button class="btn" data-go="doel">Stel je doel in 🎯</button><button class="btn o" style="color:var(--purple)" data-go="backup" data-focus="1">Backup inlezen 📥</button><button class="link" id="demo">Voorbeeldgegevens laden</button>`};
+  const ws=wsOf(g),adj=adjOf(g),planned=ws.filter(w=>w.type!=='extra'&&w.status!=='geschrapt');
+  const done=planned.filter(w=>w.status==='gedaan').length,left=LM.daysBetween(today,g.raceDate);
+  const mon=LM.mondayOf(today),sun=LM.addDays(mon,6),week=ws.filter(w=>w.date>=mon&&w.date<=sun);
+  const next=planned.find(w=>w.date>=today&&LM.effectiveStatus(w,today)==='gepland');
+  const ph=(week.find(w=>w.phase)||next||{}).phase;
+  const km=ws.reduce((s,w)=>s+(w.status==='gedaan'?w.actualDistanceKm||0:0),0);
+  const pred=LM.riegel(LM.fiveKEquivalent(g),5,g.distanceKm)*adj.paceFactor;
+  const m=adj.messages[0];
+  return {t:'Loopmaatje 🏃',h:`
+  ${db.sample?`<p class="sample">Voorbeeldgegevens · <button class="link" id="reset">leeg beginnen</button></p>`:''}
+  <div class="card hero"><span>${esc(g.name)}</span><b>${left>0?`Nog ${left} dagen`:left===0?'Vandaag is de dag! 🎉':'Doel voorbij 🏅'}</b><span>${LM.formatKm(g.distanceKm)} op ${esc(LM.formatLong(g.raceDate))}</span>
+  <div class="track"><div class="fill" style="width:${planned.length?done/planned.length*100:0}%"></div></div><span style="font-size:14px;display:block;margin-top:6px">${done} van ${planned.length} trainingen gedaan${ph?` · fase ${LM.PHASE_LABELS[ph].emoji} ${LM.PHASE_LABELS[ph].label}`:''}</span></div>
+  <div class="stats"><div class="card stat">📏<b>${LM.formatKm(km)}</b><span class="muted">gelopen</span></div><div class="card stat">⏱️<b>${LM.formatDuration(pred)}</b><span class="muted">verwacht</span></div><div class="card stat">🔥<b>${done}</b><span class="muted">trainingen</span></div></div>
+  ${m?`<div class="card msg"><span style="font-size:26px">${m.emoji}</span><span>${esc(m.text)}</span></div>`:''}
+  ${next?`<div class="card"><p class="muted">${next.date===today?'Vandaag op het menu':'Volgende training'}</p>${row(next,adj)}${next.date===today?`<button class="btn" data-w="${next.id}">Training invoeren ✍️</button>`:(ws.some(w=>w.date===today&&w.status==='gedaan')?`<p class="muted">Vandaag al gelopen. Top gedaan! 🎉</p>`:`<p class="muted">Rustdag vandaag? Geniet ervan! 🛋️</p>`)}</div>`:''}
+  <div class="card"><p class="h3">Deze week</p>${week.length?week.map(w=>row(w,adj)).join(''):'<p class="muted">Geen trainingen deze week.</p>'}</div>
+  <div class="gap"><button class="btn" style="background:var(--teal)" data-go="schema">Volledig schema 🗓️</button><button class="btn" style="background:var(--pink)" data-go="extra">Losse loop toevoegen ✨</button><button class="btn" style="background:var(--green)" data-go="voorbereiding">Voorbereidingswedstrijd 🏅</button><button class="btn o" style="color:var(--orange)" data-go="pauze">Ziek of geblesseerd? 🤒</button><div class="two"><button class="btn o" style="color:var(--purple);padding-inline:8px" data-go="backup">Backups 💾</button><button class="btn o" style="color:var(--purple);padding-inline:8px" data-go="backup" data-focus="1">Backup inlezen 📥</button></div><button class="btn o" style="color:var(--orange)" data-go="doel">Nieuw doel 🎯</button></div>`};
+};
+
+V.schema=()=>{
+  const g=goal();if(!g)return{t:'Mijn schema 🗓️',h:'<p class="muted">Nog geen schema.</p>'};
+  const ws=wsOf(g),adj=adjOf(g),wk=new Map();
+  ws.forEach(w=>{const k=LM.mondayOf(w.date);wk.set(k,[...(wk.get(k)||[]),w])});
+  const cur=LM.mondayOf(today);
+  return{t:'Mijn schema 🗓️',h:`<button class="btn" style="background:var(--green)" data-go="voorbereiding">Voorbereidingswedstrijd toevoegen 🏅</button>`+[...wk.entries()].map(([mon,l],i)=>{
+    const ph=(l.find(w=>w.phase)||{}).phase,km=l.filter(w=>w.type!=='extra'&&w.status!=='geschrapt').reduce((s,w)=>s+LM.effectiveTargets(w,adj,today).km,0);
+    return `<div class="card ${mon===cur?'now':''}" ${mon===cur?'id="cur"':''}><div class="wk"><b>Week ${i+1}${mon===cur?' · nu':''}</b>${ph?`<span>${LM.PHASE_LABELS[ph].emoji} ${LM.PHASE_LABELS[ph].label}</span>`:''}</div><p class="muted">Gepland: ${LM.formatKm(km)}</p>${l.map(w=>row(w,adj)).join('')}</div>`}).join('')};
+};
+
+function effPicker(v){return `<div class="effs" role="radiogroup">${EFF.map((e,i)=>`<button class="eff ${i+1===v?'on':''}" data-eff="${i+1}" role="radio" aria-checked="${i+1===v}" aria-label="Zwaarte ${i+1}">${e}<small>${i+1}</small></button>`).join('')}</div><p class="muted" style="text-align:center;margin-top:6px">${v<=3?'Makkie!':v<=5?'Lekker te doen':v<=7?'Stevig werk':v<=9?'Zwaar!':'Alles gegeven'}</p>`}
+
+V.training=({id})=>{
+  const w=findW(id);if(!w)return{t:'Training',h:''};
+  const g=db.goals.find(x=>x.id===w.goalId),adj=g?adjOf(g):adjOf(null),all=g?wsOf(g):[w],raceDate=(all.find(x=>x.type==='wedstrijd')||{}).date||null;
+  const st=LM.TYPE_STYLE[w.type],s=LM.effectiveStatus(w,today),t=LM.effectiveTargets(w,adj,today);
+  if(form.id!==id)form={id,km:String(w.actualDistanceKm??t.km).replace('.',','),time:w.actualTimeSec?LM.formatDuration(w.actualTimeSec):'',effort:w.effort??5,note:w.note??''};
+  const k=LM.parseKm(form.km),tm=form.time?LM.parseDuration(form.time):null;
+  return{t:w.title,h:`
+  <div class="card big" style="background:${st.color}"><div class="e">${st.emoji}</div><h3>${esc(w.title)}</h3><p>${esc(LM.formatLong(w.date))}</p>${w.phase?`<p>Fase: ${LM.PHASE_LABELS[w.phase].emoji} ${LM.PHASE_LABELS[w.phase].label} · week ${w.week}</p>`:''}</div>
+  ${w.type!=='extra'?`<div class="card"><div class="tg"><div><span class="muted">Afstand</span><b>${LM.formatKm(t.km)}</b></div><div><span class="muted">Doeltempo</span><b>${t.pace?LM.formatPace(t.pace)+'/km':'–'}</b></div></div>${(w.type==='voorbereiding'||w.type==='wedstrijd')&&t.pace?`<p class="muted" style="margin-top:10px">Verwachte tijd met je huidige vorm: ${LM.formatDuration(t.pace*t.km)} ⏱️</p>`:''}${w.description?`<p class="muted" style="margin-top:12px">${esc(w.description)}</p>`:''}</div>`:''}
+  ${w.status==='geschrapt'?`<div class="card" style="background:#FFF1C2"><p class="h3" style="font-size:18px">${LM.SKIP_LABELS[w.skipReason||'andere'].emoji} Geschrapt: ${LM.SKIP_LABELS[w.skipReason||'andere'].label.toLowerCase()}</p><p class="muted" style="margin:8px 0 12px">${w.skipReason==='andere'?'Deze training telt niet mee en ook niet als gemist.':'Beterschap! Rust is nu het belangrijkste. Na een paar geschrapte dagen maakt de app de week erna lichter.'}</p><button class="btn o" style="color:var(--purple)" id="unskip">Terugzetten ↩️</button></div>`:''}
+  ${LM.canMove(w)||LM.canSkip(w)?`<div class="card"><p class="h3" style="font-size:18px">Plan aanpassen 🔧</p><div class="two" style="margin-top:10px">${LM.canMove(w)?`<button class="btn" id="mvBtn" style="background:var(--teal);padding-inline:8px">Verplaatsen 📅</button>`:'<span></span>'}${LM.canSkip(w)?`<button class="btn o" style="color:var(--orange);padding-inline:8px" id="skBtn">Schrappen 🗑️</button>`:''}</div>
+    <div id="mvBox" hidden><span class="lbl">Naar welke dag?</span><div class="chips">${LM.canMove(w)?LM.moveSuggestions(w,today,raceDate).map(d=>`<button class="chip" style="--c:var(--teal)" data-mv="${d}">${esc(LM.formatShort(d))}${LM.conflictOn(all,w,d)?' •':''}</button>`).join(''):''}</div><p class="muted" style="font-size:12px">• = daar staat al een training</p>
+    <span class="lbl">Of kies een andere datum</span><div style="display:flex;gap:10px"><input class="in" id="mvDate" placeholder="dd-mm-jjjj" aria-label="Andere datum"><button class="btn" style="background:var(--teal);width:110px" id="mvGo">Kies</button></div></div></div>`:''}
+  ${w.status==='geschrapt'?'':`<div class="card"><p class="h3">${s==='gedaan'?'Jouw resultaat ✅':'Hoe ging het? ✍️'}</p>
+  <label class="lbl" for="fKm">Gelopen afstand (km)</label><input class="in" id="fKm" inputmode="decimal" value="${esc(form.km)}">
+  <label class="lbl" for="fTime">Tijd (optioneel)</label><input class="in" id="fTime" placeholder="mm:ss of uu:mm:ss" value="${esc(form.time)}">
+  <p class="muted" id="pace" style="margin-top:6px">${k&&tm?`Gemiddeld tempo: ${LM.formatPace(tm/k)}/km`:''}</p>
+  <span class="lbl">Hoe zwaar voelde het?</span><div id="effBox">${effPicker(form.effort)}</div>
+  <label class="lbl" for="fNote">Opmerking (optioneel)</label><textarea class="in" id="fNote" placeholder="bv. lekker weer, zware benen…">${esc(form.note)}</textarea>
+  <p class="err" id="fErr"></p><div style="height:10px"></div>
+  <button class="btn" style="background:var(--green)" id="saveW">${s==='gedaan'?'Wijzigingen bewaren 💾':'Bewaren 🎉'}</button></div>`}
+  <div class="gap">
+  ${w.type!=='extra'&&s!=='gemist'&&w.status!=='gedaan'&&w.status!=='geschrapt'?`<button class="btn o" style="color:var(--muted)" id="missW">Gemist 💤</button>`:''}
+  ${w.type!=='extra'&&(w.status==='gedaan'||w.status==='gemist')?`<button class="btn o" style="color:var(--red)" id="resetW">Invoer wissen ↩️</button>`:''}
+  ${w.type==='voorbereiding'?`<button class="btn o" style="color:var(--red)" id="rmTune">Wedstrijd uit plan halen 🗑️</button>`:''}
+  ${w.type==='extra'?`<button class="btn o" style="color:var(--red)" id="delW">Losse loop verwijderen 🗑️</button>`:''}</div>`,
+  bind(){
+    const fin=(fn)=>{fn();save();auto();back()};
+    $('#unskip')&&($('#unskip').onclick=()=>fin(()=>{w.status='gepland';w.skipReason=null}));
+    $('#mvBtn')&&($('#mvBtn').onclick=()=>{$('#mvBox').hidden=!$('#mvBox').hidden});
+    const doMove=(d,swap)=>fin(()=>{const old=w.date;w.movedFrom=w.movedFrom||old;w.date=d;if(w.status==='gemist')w.status='gepland';if(swap){swap.movedFrom=swap.movedFrom||d;swap.date=old;if(swap.movedFrom===swap.date)swap.movedFrom=null}if(w.movedFrom===w.date)w.movedFrom=null});
+    const moveTo=d=>{const err=LM.validateMove(w,d,today,raceDate);if(err)return toast(err);const o=LM.conflictOn(all,w,d);
+      if(!o)return doMove(d);choiceDlg('Er staat al een training',`Op ${LM.formatShort(d)} staat al "${o.title}". Wil je de twee trainingen van dag wisselen?`,[{label:'Wisselen 🔄',color:'var(--teal)',fn:()=>doMove(d,o)},{label:'Beide op die dag',color:'var(--purple)',fn:()=>doMove(d)},{label:'Annuleer',outline:1}])};
+    document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveTo(b.dataset.mv));
+    $('#mvGo')&&($('#mvGo').onclick=()=>{const iso=LM.parseDutchDate($('#mvDate').value);iso?moveTo(iso):toast('Gebruik dd-mm-jjjj')});
+    $('#skBtn')&&($('#skBtn').onclick=()=>choiceDlg('Training schrappen?','Waarom sla je deze training over? Geschrapte trainingen tellen niet als gemist.',[...['ziek','blessure','andere'].map(r=>({label:`${LM.SKIP_LABELS[r].emoji} ${LM.SKIP_LABELS[r].label}`,color:'var(--orange)',fn:()=>fin(()=>{w.status='geschrapt';w.skipReason=r})})),{label:'Annuleer',outline:1}]));
+    if(!$('#fKm'))return;
+    const upd=()=>{form.km=$('#fKm').value;form.time=$('#fTime').value;form.note=$('#fNote').value;const k=LM.parseKm(form.km),tm=form.time?LM.parseDuration(form.time):null;$('#pace').textContent=k&&tm?`Gemiddeld tempo: ${LM.formatPace(tm/k)}/km`:''};
+    ['#fKm','#fTime','#fNote'].forEach(s=>$(s).oninput=upd);
+    $('#effBox').onclick=e=>{const b=e.target.closest('[data-eff]');if(!b)return;form.effort=+b.dataset.eff;$('#effBox').innerHTML=effPicker(form.effort)};
+    $('#saveW').onclick=()=>{
+      upd();const k=LM.parseKm(form.km),tm=form.time?LM.parseDuration(form.time):null;
+      if(!k)return $('#fErr').textContent='Vul een geldige afstand in, bv. 8 of 7,5.';
+      if(form.time&&!tm)return $('#fErr').textContent='Gebruik mm:ss of uu:mm:ss, bv. 45:30.';
+      const was=w.status==='gedaan';
+      Object.assign(w,{status:'gedaan',actualDistanceKm:k,actualTimeSec:tm,effort:form.effort,note:form.note.trim()||null,loggedTargetPace:was?w.loggedTargetPace:t.pace,loggedPlannedKm:was?w.loggedPlannedKm:t.km,loggedAt:new Date().toISOString()});
+      save();auto();const before=adj.messages.length;back();
+      const a=g?adjOf(g):null;toast(a&&a.messages.length>before?`${a.messages[0].emoji} ${a.messages[0].text}`:'Bewaard! Goed bezig 💪');
+    };
+    const clear=x=>Object.assign(x,{actualDistanceKm:null,actualTimeSec:null,effort:null,loggedTargetPace:null,loggedPlannedKm:null,loggedAt:null});
+    $('#missW')&&($('#missW').onclick=()=>confirmDlg('Training gemist?','Geen probleem, het schema past zich aan.',()=>{clear(w);w.status='gemist';save();auto();back()}));
+    $('#resetW')&&($('#resetW').onclick=()=>confirmDlg('Invoer wissen?','De training wordt terug op "gepland" gezet.',()=>{clear(w);w.note=null;w.status='gepland';save();auto();back()}));
+    $('#rmTune')&&($('#rmTune').onclick=()=>confirmDlg('Wedstrijd verwijderen?','De trainingen rond deze wedstrijd worden teruggezet zoals ze oorspronkelijk gepland waren.',()=>{
+      db.workouts=db.workouts.map(x=>x.adjustedBy===w.id?LM.restore(x):x).filter(x=>x.id!==w.id);save();auto();back();toast('Wedstrijd verwijderd, plan teruggezet ↩️')}));
+    $('#delW')&&($('#delW').onclick=()=>confirmDlg('Verwijderen?','Deze losse loop wordt gewist.',()=>{db.workouts=db.workouts.filter(x=>x.id!==w.id);save();auto();back()}));
+  }};
+};
+
+const PRESETS=[['5 km',5],['10 km',10],['15 km',15],['Halve marathon',21.1],['Marathon',42.2]];
+const WD=['ma','di','wo','do','vr','za','zo'],WDL=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'];
+const LEVELS=[['beginner','🐣 Beginner'],['gemiddeld','🏃 Gemiddeld'],['gevorderd','🚀 Gevorderd']];
+const defName=km=>Math.abs(km-42.2)<.3?'Mijn marathon':Math.abs(km-21.1)<.2?'Mijn halve marathon':`Mijn ${String(km).replace('.',',')} km`;
+
+V.doel=()=>{
+  if(!form.init)form={init:1,preset:10,custom:'',name:'',date:LM.toDutchDate(LM.addDays(LM.mondayOf(today),12*7+6)),days:[1,3,4,6],longDay:6,level:'gemiddeld',refKm:'',refTime:'',weekly:''};
+  return{t:'Nieuw doel 🎯',h:`<div class="card"><span class="lbl" style="margin-top:0">Welke afstand?</span><div class="chips" id="pre">${PRESETS.map(([l,k])=>`<button class="chip ${form.preset===k?'on':''}" style="--c:var(--orange)" data-k="${k}">${l}</button>`).join('')}<button class="chip ${form.preset==='eigen'?'on':''}" style="--c:var(--orange)" data-k="eigen">✏️ Eigen afstand</button></div>
+  <div id="customBox" ${form.preset==='eigen'?'':'hidden'} style="margin-top:8px"><input class="in" id="gCustom" inputmode="decimal" placeholder="Afstand in km, bv. 7,5" value="${esc(form.custom)}"></div>
+  <label class="lbl" for="gDate">Wanneer is je wedstrijd of doeldag?</label><input class="in" id="gDate" placeholder="dd-mm-jjjj" value="${esc(form.date)}"><p class="muted" id="gWeeks" style="margin-top:6px"></p>
+  <label class="lbl" for="gName">Naam van je doel (optioneel)</label><input class="in" id="gName" placeholder="bv. Stadsloop Gent" value="${esc(form.name)}"></div>
+  <div class="card"><span class="lbl" style="margin-top:0">Op welke dagen wil je lopen?</span><div class="chips" id="days">${WD.map((d,i)=>`<button class="chip ${form.days.includes(i)?'on':''}" style="--c:var(--teal)" data-d="${i}" aria-pressed="${form.days.includes(i)}">${d}</button>`).join('')}</div>
+  <p class="muted" id="dCount" style="margin-top:4px"></p><p class="err" id="dErr"></p>
+  <span class="lbl">Op welke dag doe je je lange duurloop? 🦒</span><div class="chips" id="long"></div>
+  <span class="lbl">Hoe zou je jezelf omschrijven?</span><div class="chips" id="lvl">${LEVELS.map(([k,l])=>`<button class="chip ${form.level===k?'on':''}" style="--c:var(--purple)" data-l="${k}">${l}</button>`).join('')}</div>
+  <span class="lbl">Recente prestatie (optioneel, maakt je tempo's preciezer)</span><div class="two"><input class="in" id="gRefKm" inputmode="decimal" placeholder="km, bv. 5" aria-label="Afstand recente prestatie" value="${esc(form.refKm)}"><input class="in" id="gRefTime" placeholder="tijd, bv. 27:30" aria-label="Tijd recente prestatie" value="${esc(form.refTime)}"></div>
+  <label class="lbl" for="gWeekly">Hoeveel km loop je nu per week? (ongeveer)</label><input class="in" id="gWeekly" inputmode="decimal" placeholder="bv. 15" value="${esc(form.weekly)}"></div>
+  <div id="prev"></div><button class="btn" id="mk">Maak mijn schema! 🎉</button>`,
+  bind(){
+    const calc=()=>{
+      Object.assign(form,{custom:$('#gCustom').value,date:$('#gDate').value,name:$('#gName').value,refKm:$('#gRefKm').value,refTime:$('#gRefTime').value,weekly:$('#gWeekly').value});
+      const km=form.preset==='eigen'?LM.parseKm(form.custom):form.preset,iso=LM.parseDutchDate(form.date);
+      $('#gWeeks').textContent=iso&&iso>today?`Dat is ${LM.weeksUntil(today,iso)} weken trainen 💪`:form.date.length>=8&&!iso?'Gebruik dd-mm-jjjj, bv. 21-03-2027':'';
+      const de=LM.validateRunDays(form.days,form.longDay);
+      $('#dCount').textContent=`${form.days.length} ${form.days.length===1?'dag':'dagen'} per week${de?'':' 👍'}`;$('#dErr').textContent=de||'';
+      $('#long').innerHTML=form.days.map(i=>`<button class="chip ${form.longDay===i?'on':''}" style="--c:var(--purple)" data-ld="${i}">${WDL[i]}</button>`).join('');
+      form.result=null;
+      if(!km||!iso){$('#prev').innerHTML='';$('#mk').disabled=true;return}
+      const rd=form.refKm?LM.parseKm(form.refKm):null,rt=form.refTime?LM.parseDuration(form.refTime):null;
+      const input={name:form.name.trim()||defName(km),distanceKm:km,raceDate:iso,startDate:today,daysPerWeek:form.days.length,runDays:form.days,longRunDay:form.longDay,level:form.level,refDistanceKm:rd&&rt?rd:null,refTimeSec:rd&&rt?rt:null,weeklyKm:LM.parseKm(form.weekly)||0};
+      try{const p=LM.generatePlan(input);form.result={input,p};
+        $('#prev').innerHTML=`<div class="card" style="background:#E6FBF8"><p class="h3" style="font-size:17px">Je schema in een notendop ✨</p><p class="muted">${p.totalWeeks} weken · ${p.workouts.length} trainingen</p><p class="muted">Verwachte eindtijd: ${LM.formatDuration(p.predictedSec)}</p><p class="muted">Rustig ${LM.formatPace(p.paces.rustig)}/km · Tempo ${LM.formatPace(p.paces.tempo)}/km · Interval ${LM.formatPace(p.paces.interval)}/km</p></div>`;
+        $('#mk').disabled=false;
+      }catch(e){$('#prev').innerHTML=`<div class="card" style="background:#FFE3E3"><p class="err" style="margin:0">${esc(e.message)}</p></div>`;$('#mk').disabled=true}
+    };
+    ['#gCustom','#gDate','#gName','#gRefKm','#gRefTime','#gWeekly'].forEach(s=>$(s).oninput=calc);
+    $('#pre').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;form.preset=b.dataset.k==='eigen'?'eigen':+b.dataset.k;$('#pre').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));$('#customBox').hidden=form.preset!=='eigen';calc()};
+    $('#days').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;
+      form.days=form.days.includes(d)?form.days.filter(x=>x!==d):[...form.days,d].sort((a,b)=>a-b);
+      if(form.days.length&&!form.days.includes(form.longDay))form.longDay=LM.defaultLongDay(form.days);
+      b.classList.toggle('on',form.days.includes(d));b.setAttribute('aria-pressed',form.days.includes(d));calc()};
+    $('#long').onclick=e=>{const b=e.target.closest('[data-ld]');if(!b)return;form.longDay=+b.dataset.ld;calc()};
+    $('#lvl').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;form.level=b.dataset.l;$('#lvl').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));calc()};
+    $('#mk').onclick=()=>{if(!form.result)return;const r=form.result;confirmDlg('Nieuw schema maken?','Een eventueel huidig doel wordt gearchiveerd. Je ingevoerde trainingen blijven bewaard in je backup.',()=>{createGoal(db,r.input,r.p.workouts);db.sample=false;save();auto();home();toast('Je schema staat klaar! 🎉')},'Doen! 🎉')};
+    calc();
+  }};
+};
+
+V.extra=()=>{
+  if(!form.init)form={init:1,date:LM.toDutchDate(today),km:'',time:'',effort:4,note:''};
+  return{t:'Losse loop ✨',h:`<div class="card"><p class="muted">Een extra loopje dat niet in je schema stond? Voeg het hier toe, dan telt het mee in je kilometers.</p>
+  <label class="lbl" for="xDate">Datum</label><input class="in" id="xDate" value="${esc(form.date)}">
+  <label class="lbl" for="xKm">Afstand (km)</label><input class="in" id="xKm" inputmode="decimal" placeholder="bv. 6,5" value="${esc(form.km)}">
+  <label class="lbl" for="xTime">Tijd (optioneel)</label><input class="in" id="xTime" placeholder="mm:ss of uu:mm:ss" value="${esc(form.time)}">
+  <span class="lbl">Hoe zwaar voelde het?</span><div id="effBox">${effPicker(form.effort)}</div>
+  <label class="lbl" for="xNote">Opmerking</label><textarea class="in" id="xNote" placeholder="optioneel">${esc(form.note)}</textarea><p class="err" id="xErr"></p></div>
+  <button class="btn" style="background:var(--pink)" id="xSave">Toevoegen ✨</button>`,
+  bind(){
+    $('#effBox').onclick=e=>{const b=e.target.closest('[data-eff]');if(!b)return;form.effort=+b.dataset.eff;$('#effBox').innerHTML=effPicker(form.effort)};
+    $('#xSave').onclick=()=>{
+      const iso=LM.parseDutchDate($('#xDate').value),k=LM.parseKm($('#xKm').value),tv=$('#xTime').value,tm=tv?LM.parseDuration(tv):null;
+      if(!iso)return $('#xErr').textContent='Gebruik dd-mm-jjjj voor de datum.';
+      if(!k)return $('#xErr').textContent='Vul een geldige afstand in.';
+      if(tv&&!tm)return $('#xErr').textContent='Gebruik mm:ss of uu:mm:ss.';
+      const g=goal();
+      db.workouts.push({id:db.next++,goalId:g?g.id:null,date:iso,week:0,phase:null,type:'extra',title:'Losse loop',description:'',baseDistanceKm:k,basePace:null,status:'gedaan',actualDistanceKm:k,actualTimeSec:tm,effort:form.effort,note:$('#xNote').value.trim()||null,loggedTargetPace:null,loggedPlannedKm:null,loggedAt:new Date().toISOString()});
+      save();auto();back();toast('Losse loop toegevoegd ✨');
+    };
+  }};
+};
+
+function restoreText(txt,label){
+  let data;try{data=LM.parseBackup(txt)}catch(e){$('#bErr').textContent=e.message;return}
+  confirmDlg('Backup inlezen?',`${label||'Backup van '+new Date(data.exportedAt).toLocaleString('nl-BE')}\n${data.goals.length} doel(en), ${data.workouts.length} trainingen.\n\nJe huidige gegevens worden vervangen. Ze worden eerst nog automatisch bewaard.`,()=>{
+    const next=Math.max(0,...data.goals.map(g=>g.id),...data.workouts.map(w=>w.id))+1;
+    auto();db={goals:data.goals,workouts:data.workouts,next,sample:false};save();home();toast('Gelukt! Je gegevens zijn ingelezen 🙌');
+  },'Inlezen');
+}
+V.backup=(cur)=>{
+  const list=[...autos].sort((a,b)=>a.name<b.name?1:-1),last=list[0]&&LM.autoBackupMoment(list[0].name);
+  const lastTxt=last?`✅ Laatste backup: ${last.date===today?'vandaag':LM.formatShort(last.date)} om ${last.time}`:'⏳ Nog geen automatische backup. Voer een loop in en kijk opnieuw.';
+  const autoCard=`<div class="card"><p class="h3" style="font-size:18px">🤖 Automatische backup</p><p class="muted" style="margin:8px 0 10px">Na elke ingevoerde loop maakt de app vanzelf een backup op je toestel. De laatste ${LM.AUTO_KEEP} worden bewaard.</p><p style="margin:0;font-weight:800">${lastTxt}</p>
+    <div style="margin-top:14px;padding:14px;border-radius:16px;background:#E6FBF8"><p style="margin:0 0 4px;font-weight:900">💡 Tip: kies een backupmap</p><p class="muted">Backups in de app zelf verdwijnen als je de app verwijdert. Kies een map, bv. Documenten, dan komt er na elke loop ook een kopie in die map.</p><div style="height:10px"></div><button class="btn" style="background:var(--teal)" id="bFolder">Map kiezen 📁</button></div></div>`;
+  const restoreCard=`<div class="card" id="bIn"><p class="h3" style="font-size:18px">📥 Backup inlezen</p>${list.length?`<p class="muted" style="margin:8px 0">Tik op een automatische backup om die terug te zetten.</p>${list.map((a,i)=>{const m=LM.autoBackupMoment(a.name.replace('b.json','.json'))||{date:today,time:''};return `<button class="row" data-auto="${i}" style="border-bottom:1px solid var(--line);border-radius:0"><span style="font-size:22px">📱</span><span style="flex:1"><span class="rt" style="font-size:15px">${m.date===today?'Vandaag':esc(LM.formatShort(m.date))} om ${m.time}</span><br><span class="rs">in de app</span></span><span style="color:var(--purple);font-weight:900">Inlezen ›</span></button>`}).join('')}`:`<p class="muted" style="margin:8px 0">Nog geen automatische backups. Je kunt wel een backupbestand kiezen.</p>`}
+    <div style="height:10px"></div><label class="btn o" style="color:var(--purple);text-align:center" for="bFile">Ander bestand kiezen 📂</label><input type="file" accept=".json,application/json" id="bFile" style="position:absolute;width:1px;height:1px;opacity:0">
+    <textarea class="in" id="bPaste" placeholder="…of plak hier een backup (alleen in dit voorbeeld)" style="margin-top:10px"></textarea><p class="err" id="bErr"></p><button class="btn" style="background:var(--purple)" id="bRestore">Geplakte backup inlezen</button></div>`;
+  const exportCard=`<div class="card"><p class="h3" style="font-size:18px">📤 Backup delen</p><p class="muted" style="margin:8px 0 12px">Bewaar een backup buiten je toestel, bv. in Google Drive. In de echte app opent hiervoor het Android-deelmenu; hier kun je hem kopiëren.</p><button class="btn" style="background:var(--teal)" id="bMake">Backup maken en delen</button><div id="bOut"></div></div>`;
+  return{t:'Backups 💾',h:cur.focus?restoreCard+autoCard+exportCard:autoCard+exportCard+restoreCard,
+  bind(){
+    $('#bFolder').onclick=()=>toast('Op je telefoon kies je hier een map, bv. Documenten 📁');
+    $('#bMake').onclick=()=>{
+      const data=LM.createBackup(db.goals,db.workouts),txt=JSON.stringify(data,null,2);
+      $('#bOut').innerHTML=`<p class="muted" style="margin-top:12px">${db.goals.length} doel(en) en ${db.workouts.length} trainingen · ${esc(LM.backupFileName())}</p><textarea class="in" readonly style="margin-top:8px;font-size:12px;height:110px">${esc(txt)}</textarea><div style="height:8px"></div><button class="btn o" style="color:var(--teal)" id="bCopy">Kopiëren 📋</button>`;
+      $('#bCopy').onclick=()=>navigator.clipboard.writeText(txt).then(()=>toast('Backup gekopieerd 📋'),()=>toast('Kopiëren lukte niet: selecteer de tekst zelf'));
+    };
+    document.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{const a=list[+b.dataset.auto],m=LM.autoBackupMoment(a.name.replace('b.json','.json'));restoreText(a.text,m?`Automatische backup van ${LM.formatShort(m.date)} om ${m.time}`:'')});
+    $('#bFile').onchange=async e=>{const f=e.target.files[0];if(f)restoreText(await f.text())};
+    $('#bRestore').onclick=()=>{$('#bErr').textContent='';restoreText($('#bPaste').value)};
+  }};
+};
+
+V.pauze=()=>{
+  const g=goal();if(!g)return{t:'Schrappen 🤒',h:'<p class="muted">Stel eerst een doel in.</p>'};
+  const ws=wsOf(g);
+  if(!form.init)form={init:1,reason:'ziek',from:LM.toDutchDate(today),to:LM.toDutchDate(LM.addDays(today,2))};
+  return{t:'Schrappen 🤒',h:`<div class="card" style="background:#FFF1C2"><p class="h3" style="font-size:18px">🤒 Even niet lopen?</p><p class="muted">Schrap in één keer alle trainingen van een periode. Ze tellen niet als gemist. Na ziekte of een blessure maakt de app de ${LM.COMEBACK_DAYS} dagen erna lichter, zodat je rustig kunt herstarten.</p></div>
+  <div class="card"><span class="lbl" style="margin-top:0">Reden</span><div class="chips" id="pr">${['ziek','blessure','andere'].map(r=>`<button class="chip ${form.reason===r?'on':''}" style="--c:var(--orange)" data-r="${r}">${LM.SKIP_LABELS[r].emoji} ${LM.SKIP_LABELS[r].label}</button>`).join('')}</div>
+  <div class="two"><div><label class="lbl" for="pFrom">Van</label><input class="in" id="pFrom" value="${esc(form.from)}"></div><div><label class="lbl" for="pTo">Tot en met</label><input class="in" id="pTo" value="${esc(form.to)}"></div></div></div>
+  <div id="pList"></div><button class="btn" id="pGo">Schrappen</button><p class="sample">Liever één training naar een andere dag schuiven? Open de training en kies Verplaatsen 📅.</p>`,
+  bind(){
+    let ids=[];
+    const calc=()=>{form.from=$('#pFrom').value;form.to=$('#pTo').value;const f=LM.parseDutchDate(form.from),t=LM.parseDutchDate(form.to);ids=[];
+      if(!f||!t||t<f){$('#pList').innerHTML=`<p class="err">${!f||!t?'Gebruik dd-mm-jjjj voor beide datums.':'De einddatum ligt vóór de begindatum.'}</p>`;$('#pGo').disabled=true;return}
+      ids=LM.skipRangeIds(ws,f,t);const aff=ws.filter(w=>ids.includes(w.id)),sick=form.reason!=='andere';
+      $('#pList').innerHTML=`<div class="card"><p class="h3" style="font-size:17px">${aff.length?`Deze ${aff.length} worden geschrapt:`:'Geen trainingen in die periode 🙂'}</p>${aff.map(w=>`<p style="margin:4px 0 0">• ${esc(LM.formatShort(w.date))}: ${esc(w.title)}</p>`).join('')}${sick&&aff.length>=2?`<p class="muted" style="margin-top:10px">🌱 Daarna volgt een herstartweek tot ${esc(LM.formatShort(LM.addDays(aff[aff.length-1].date,LM.COMEBACK_DAYS)))}: kortere afstanden en een rustiger tempo.</p>`:''}</div>`;
+      $('#pGo').disabled=!aff.length};
+    ['#pFrom','#pTo'].forEach(s=>$(s).oninput=calc);
+    $('#pr').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;form.reason=b.dataset.r;$('#pr').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));calc()};
+    $('#pGo').onclick=()=>confirmDlg(`${ids.length} training${ids.length===1?'':'en'} schrappen?`,'Je kunt elke training later nog terugzetten.',()=>{db.workouts.forEach(w=>{if(ids.includes(w.id)){w.status='geschrapt';w.skipReason=form.reason}});save();auto();back();toast('Beterschap! 🫶')},'Schrappen');
+    calc();
+  }};
+};
+const TPRE=[['5 km',5],['10 km',10],['15 km',15],['Halve marathon',21.1]];
+V.voorbereiding=()=>{
+  const g=goal();if(!g)return{t:'Voorbereidingswedstrijd 🏅',h:'<p class="muted">Stel eerst een doel in.</p>'};
+  const ws=wsOf(g),race=ws.find(w=>w.type==='wedstrijd'),adj=adjOf(g),existing=ws.filter(w=>w.type==='voorbereiding');
+  const sugg=LM.addDays(race.date,race.baseDistanceKm>21.1?-35:-21);
+  if(!form.init)form={init:1,preset:Math.min(10,race.baseDistanceKm)===10?10:5,custom:'',date:sugg>today?LM.toDutchDate(sugg):'',name:''};
+  return{t:'Voorbereiding 🏅',h:`
+  <div class="card" style="background:#E3F9EE"><p class="h3" style="font-size:18px">🏅 Een generale repetitie</p><p class="muted">Een kortere wedstrijd een paar weken voor je doel is ideaal om je wedstrijdroutine te testen. Je tijd is ook de beste meting van je vorm: de app stelt je tempo’s erop af.</p></div>
+  ${existing.length?`<div class="card"><p class="h3" style="font-size:17px">Al gepland</p>${existing.map(w=>row(w,adj)).join('')}</div>`:''}
+  <div class="card"><span class="lbl" style="margin-top:0">Welke afstand?</span><div class="chips" id="tpre">${TPRE.filter(([,k])=>k<=race.baseDistanceKm).map(([l,k])=>`<button class="chip ${form.preset===k?'on':''}" style="--c:var(--green)" data-k="${k}">${l}</button>`).join('')}<button class="chip ${form.preset==='eigen'?'on':''}" style="--c:var(--green)" data-k="eigen">✏️ Eigen afstand</button></div>
+  <div id="tCustomBox" ${form.preset==='eigen'?'':'hidden'} style="margin-top:8px"><input class="in" id="tCustom" inputmode="decimal" placeholder="Afstand in km, bv. 8" value="${esc(form.custom)}"></div>
+  <label class="lbl" for="tDate">Wanneer?</label><input class="in" id="tDate" placeholder="dd-mm-jjjj" value="${esc(form.date)}">
+  <p class="muted" style="margin-top:6px">💡 Tip: 3 tot 5 weken voor je doelwedstrijd.</p>
+  <label class="lbl" for="tName">Naam (optioneel)</label><input class="in" id="tName" placeholder="bv. Veldloop Brugge" value="${esc(form.name)}"></div>
+  <div id="tPrev"></div><button class="btn" style="background:var(--green)" id="tAdd" disabled>Toevoegen aan mijn plan 🏅</button>`,
+  bind(){
+    const byId=new Map(ws.map(w=>[w.id,w]));
+    const calc=()=>{
+      Object.assign(form,{custom:$('#tCustom').value,date:$('#tDate').value,name:$('#tName').value});
+      const km=form.preset==='eigen'?LM.parseKm(form.custom):form.preset,iso=LM.parseDutchDate(form.date);form.tp=null;
+      if(!km||!iso){$('#tPrev').innerHTML=form.date.length>=8&&!iso?'<p class="err">Gebruik dd-mm-jjjj</p>':'';$('#tAdd').disabled=true;return}
+      const input={name:form.name,date:iso,distanceKm:km},err=LM.validateTuneUp(ws,input,today);
+      if(err){$('#tPrev').innerHTML=`<div class="card" style="background:#FFE3E3"><p class="err" style="margin:0">${esc(err)}</p></div>`;$('#tAdd').disabled=true;return}
+      const tp=LM.planTuneUp(ws,input);form.tp=tp;
+      const exp=tp.workout.basePace?LM.formatDuration(tp.workout.basePace*adj.paceFactor*km):'';
+      $('#tPrev').innerHTML=`<div class="card"><p class="h3" style="font-size:17px">Zo past je plan zich aan ✨</p>${exp?`<p class="muted">Verwachte tijd met je huidige vorm: ${exp}</p>`:''}${tp.patches.length?tp.patches.map(p=>{const w=byId.get(p.id);return w?`<p style="margin:6px 0 0">• ${esc(LM.formatShort(w.date))} ${esc(w.title)}: ${esc(p.reason)}</p>`:''}).join(''):'<p class="muted" style="margin-top:6px">Geen andere trainingen hoeven te veranderen.</p>'}<p class="muted" style="margin-top:8px;font-size:12px">Haal je de wedstrijd later weer uit je plan, dan wordt alles teruggezet.</p></div>`;
+      $('#tAdd').disabled=false;
+    };
+    ['#tCustom','#tDate','#tName'].forEach(s=>$(s).oninput=calc);
+    $('#tpre').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;form.preset=b.dataset.k==='eigen'?'eigen':+b.dataset.k;$('#tpre').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));$('#tCustomBox').hidden=form.preset!=='eigen';calc()};
+    $('#tAdd').onclick=()=>{const tp=form.tp;if(!tp)return;const id=db.next++;
+      db.workouts.push({...blankW(id,g.id,tp.workout)});
+      db.workouts=db.workouts.map(w=>{const p=tp.patches.find(p=>p.id===w.id);return p?LM.applyPatch(w,p,id):w});
+      save();auto();back();toast('Voorbereidingswedstrijd toegevoegd 🏅')};
+    calc();
+  }};
+};
+
+function render(){
+  const cur=stack[stack.length-1],v=V[cur.s](cur);
+  $('#title').textContent=v.t;$('#back').hidden=stack.length<2;
+  const app=$('#app');app.innerHTML=v.h;app.scrollTop=0;
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>go('training',{id:+b.dataset.w}));
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,b.dataset.focus?{focus:1}:{}));
+  const r=$('#reset');if(r)r.onclick=()=>confirmDlg('Leeg beginnen?','De voorbeeldgegevens worden gewist.',()=>{db={goals:[],workouts:[],next:1};save();home()});
+  const d=$('#demo');if(d)d.onclick=()=>{db=seed();save();home()};
+  if(v.bind)v.bind();
+  if(cur.s==='backup'&&cur.focus){const c=$('#bIn');app.scrollTop=c.offsetTop-app.offsetTop-8;c.classList.add('now')}
+  if(cur.s==='schema'){const c=$('#cur');if(c)app.scrollTop=c.offsetTop-app.offsetTop-8}
+}
+const n=new Date();$('#clock').textContent=`${n.getHours()}:${String(n.getMinutes()).padStart(2,'0')}`;
+render();
+}
+</script>
+</body>
+</html>
