@@ -1,0 +1,73 @@
+name: Android-app bouwen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Node.js installeren
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Java installeren
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - name: Gradle klaarzetten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Pakketten installeren
+        run: npm ci
+
+      - name: Controleren (typecheck en tests)
+        run: |
+          npx tsc --noEmit
+          npx --yes tsx --test tests/*.test.ts
+
+      - name: Android-project genereren
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: APK bouwen
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: APK hernoemen
+        run: cp android/app/build/outputs/apk/release/app-release.apk loopmaatje.apk
+
+      - name: APK bewaren bij deze build
+        uses: actions/upload-artifact@v4
+        with:
+          name: loopmaatje-apk
+          path: loopmaatje.apk
+
+      - name: Release publiceren
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Loopmaatje 1.0.${{ github.run_number }}
+          body: |
+            Nieuwe versie van Loopmaatje 🏃
+            Download loopmaatje.apk hieronder op je telefoon en open het bestand.
+          files: loopmaatje.apk
+          make_latest: true
